@@ -1,6 +1,16 @@
 # FontBridge
 
-一个用于 Android（LSPosed）的分应用字体桥接模块。
+<div align="center">
+  <img src="./icon.png" width="96" height="96" alt="FontBridge" />
+  <h1>FontBridge</h1>
+  <p>一个用于 Android（LSPosed）的分应用字体桥接模块</p>
+  <p>
+    <a href="https://github.com/Chara723/FontBridge/releases">下载 APK</a> ·
+    <a href="https://github.com/Chara723/FontBridge/issues">反馈问题</a>
+  </p>
+</div>
+
+---
 
 用来解决两个常见痛点：
 1. 刷了系统字体模块后，X、Discord、Instagram、Gemini、Spotify 等自带字体的软件依然不跟系统走；
