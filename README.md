@@ -7,7 +7,7 @@
     <a href="https://github.com/Chara723/FontBridge/releases">
       <img src="https://img.shields.io/github/v/release/Chara723/FontBridge?include_prereleases&style=flat-square&color=4442D6" alt="Release" />
     </a>
-    <img src="https://img.shields.io/badge/Android-10%20~%2016%20(API%2029--35)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10-16" />
+    <img src="https://img.shields.io/badge/Android-API%2029%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 29+" />
     <img src="https://img.shields.io/badge/LSPosed%20%2F%20Vector-Compatible-6366F1?style=flat-square" alt="LSPosed" />
     <img src="https://img.shields.io/badge/APK-~4%20MB%20%7C%2016%20KB%20Aligned-0EA5E9?style=flat-square" alt="Size" />
     <img src="https://img.shields.io/badge/Kotlin-Pure%20Native%20Engine-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
@@ -15,8 +15,8 @@
 
   <p>
     <a href="#-核心特性">核心特性</a> •
-    <a href="#-快速上手">快速上手</a> •
     <a href="#-离线造字工坊">造字工坊</a> •
+    <a href="#-快速上手">快速上手</a> •
     <a href="#-常见问题">常见问题</a> •
     <a href="ABOUT.md">关于项目</a>
   </p>
@@ -26,9 +26,25 @@
 
 ## ✨ 简介
 
-**FontBridge** 是一款面向 Android 的轻量级全能字体工具套件。它最初用于解决第三方应用硬编码自带字体、无视系统全局字库与可变字重的问题；如今已演进为集 **LSPosed 分应用换字引擎**、**专业字体测试台** 与 **纯 Kotlin 离线 OpenType/VF 造字工坊** 于一体的完整方案。
+**FontBridge** 是一款面向现代 Android（API 29+）的轻量级全能字体工具套件。它最初用于解决第三方应用硬编码自带字体、无视系统全局字库与可变字重的问题；如今已演进为集 **LSPosed 分应用换字引擎**、**专业字体测试台** 与 **纯 Kotlin 离线 OpenType / VF 造字工坊** 于一体的完整方案。
 
-全项目零原生 `.so` 依赖，所有 OpenType / TrueType 及可变字体 (`gvar`) 解析与几何运算均由纯 Kotlin 本地完成，开启 R8 压缩后安装包依然控制在 **~4 MB**，原生适配 16 KB 页面。
+全项目零原生 `.so` 依赖，所有 OpenType / TrueType 及可变字体（`gvar`）解析与几何运算均由纯 Kotlin 本地完成，开启 R8 压缩后安装包依然控制在 **~4 MB**，原生适配 16 KB 页面。
+
+<!--
+## 📸 界面预览
+上传实机截图到仓库的 screenshots/ 目录后，去掉外层的注释符号即可自动展示：
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center"><img src="screenshots/home.png" width="200" alt="主页概览" /><br /><sub>主页自检与字体预览</sub></td>
+      <td align="center"><img src="screenshots/apps.png" width="200" alt="应用配置" /><br /><sub>单应用字重与混排</sub></td>
+      <td align="center"><img src="screenshots/lab.png" width="200" alt="字体测试台" /><br /><sub>内置字体测试台</sub></td>
+      <td align="center"><img src="screenshots/studio.png" width="200" alt="造字工坊" /><br /><sub>离线造字工坊</sub></td>
+    </tr>
+  </table>
+</div>
+-->
 
 ---
 
@@ -45,9 +61,25 @@
 | **水土不服专治项** | 支持单应用 **字号缩放（85%–115%）**（内置防重复叠加保护）与 **禁止伪粗体（Fake Bold）**，彻底解决换字后撑破按钮或静态字体强行描边糊字问题。 |
 | **精准放行与保护** | 内置 `cmap` 字符表快检自动保护 PUA 图标字体；支持单应用 **放行字体关键字白名单**（如 `icon, clock, digit`）及 **等宽字体（Monospace）** 独立三态控制。 |
 
+### 2. 原创内置字体测试台（Font Lab）
+从首页「当前系统字体」卡片或字体库即可直达，无需额外安装第三方测试软件：
+- **系统四族切换**：测试系统字体时提供 **综合 / 无衬线 / 衬线 / 等宽** 4 栏独立视角。
+- **下拉样文切换**：默认清爽展示苏轼《赤壁赋》，支持一键切换**极限压力测试**、**国 あ G 8**、**易混字符与标点**。
+- **可变字重与字号交互测试仪**：`100–1000` 字重滑块 + `12–56sp` 字号滑块 + 斜体预览 + 自定义输入。
+- **九级渐进字重对比卡**：单行 `国 / あ / G / 8` 从 `100→900` 渐增，支持下拉自由选择字体库内任意字库上下贴脸对比。
+- **全档位与多语种梯度**：内置 `100–900` 标准命名梯度、中日韩英数正斜体双梯度及默认折叠的全字符精细示例。
+
+### 3. 字体库、效率管理与高定制外观
+- **主题包自动解包**：支持直接导入 `.ttf` / `.otf` / `.ttc`，以及小米 `.mtz` / 华为 `.hwt` / `.zip` 主题包（自动提取内部字库，多字库支持勾选）。
+- **完整 OpenType 信息面板**：展示家族名、轮廓格式、UPM / 字形数、`cmap` 字符数、表数量及等宽分格的 `hhea` / `OS/2 Typo` 垂直度量；支持反向查看引用应用并一键批量迁移字体。
+- **高效应用管理**：支持一键接管已安装推荐应用、批量多选配置（跟随系统 / 自定义 / 取消 / 批量强停）、已配置置顶、长按快捷菜单（强停并启动 / 启动 / 强停 / `speed-profile` 优化 / 应用信息）。
+- **三项自检与内置拦截日志**：首页直观亮出「模块激活 / Root 权限 / 规则同步」三盏灯；内置无后台驻留、零耗电的实时拦截日志诊断页，支持分色筛选与一键复制。
+- **双风格外观与数据备份**：提供 **Material / Miuix** 双界面风格、6 种主题模式（含莫奈动态取色）、15 种强调色、9 套调色板、AMOLED 纯黑、悬浮胶囊底栏、磨砂、Android 13+ AGSL 液态玻璃、80%–110% 界面缩放、4 套自适应矢量图标切换与「隐藏桌面图标」；支持 `.zip`（含字库完整备份）与 `.json`（轻量配置）一键还原。
+
 ---
 
-### 2. 离线造字工坊（Font Studio）
+## 🛠️ 离线造字工坊
+
 内置纯 Kotlin 手写的 SFNT 封装器与 OpenType `gvar`（含 IUP 未引用点插值）编解码引擎，手机端离线数秒即可生成成品，生成后自带**修改前 / 后实时对比预览**（VF 成品支持当场拖动字重滑块验收），一键送测、一键入库，并支持导出 `.ttf` 或直接打包标准小米 `.mtz` 字体包：
 
 - **无损精修（静态 & VF 通吃）**：UPM 无损缩放（80%–120%）、全局字距（`hmtx`）、垂直基线与行高（`hhea` / `OS/2`）、VF 默认字重轴（`fvar`）、`OS/2` 标称字重与显示名称重写（`name` 表），全程不碰笔画轮廓，100% 保留可变轴。
@@ -60,28 +92,9 @@
 
 ---
 
-### 3. 原创内置字体测试台（Font Lab）
-从首页「当前系统字体」卡片或字体库即可直达，无需额外安装第三方测试软件：
-- **系统四族切换**：测试系统字体时提供 **综合 / 无衬线 / 衬线 / 等宽** 4 栏独立视角。
-- **下拉样文切换**：默认清爽展示苏轼《赤壁赋》，支持一键切换**极限压力测试**、**国 あ G 8**、**易混字符与标点**。
-- **可变字重与字号交互测试仪**：`100–1000` 字重滑块 + `12–56sp` 字号滑块 + 斜体预览 + 自定义输入。
-- **九级渐进字重对比卡**：单行 `国 / あ / G / 8` 从 `100→900` 渐增，支持下拉自由选择字体库内任意字库上下贴脸对比。
-- **全档位与多语种梯度**：内置 `100–900` 标准命名梯度、中日韩英数正斜体双梯度及默认折叠的全字符精细示例。
-
----
-
-### 4. 字体库、效率管理与高定制外观
-- **主题包自动解包**：支持直接导入 `.ttf` / `.otf` / `.ttc`，以及小米 `.mtz` / 华为 `.hwt` / `.zip` 主题包（自动提取内部字库，多字库支持勾选）。
-- **完整 OpenType 信息面板**：展示家族名、轮廓格式、UPM / 字形数、`cmap` 字符数、表数量及等宽分格的 `hhea` / `OS/2 Typo` 垂直度量；支持反向查看引用应用并一键批量迁移字体。
-- **高效应用管理**：支持一键接管已安装推荐应用、批量多选配置（跟随系统 / 自定义 / 取消 / 批量强停）、已配置置顶、长按快捷菜单（强停并启动 / 启动 / 强停 / `speed-profile` 优化 / 应用信息）。
-- **三项自检与内置拦截日志**：首页直观亮出「模块激活 / Root 权限 / 规则同步」三盏灯；内置无后台驻留、零耗电的实时拦截日志诊断页，支持分色筛选与一键复制。
-- **双风格外观与数据备份**：提供 **Material / Miuix** 双界面风格、6 种主题模式（含莫奈动态取色）、15 种强调色、9 套调色板、AMOLED 纯黑、悬浮胶囊底栏、磨砂、Android 13+ AGSL 液态玻璃、80%–110% 界面缩放、4 套自适应矢量图标切换与「隐藏桌面图标」；支持 `.zip`（含字库完整备份）与 `.json`（轻量配置）一键还原。
-
----
-
 ## 📋 环境要求
 
-- **系统版本**：Android 10 – Android 16（API 29–35+）
+- **系统版本**：Android 10+（API 29 及以上，实测兼容至 Android 17 / ColorOS 17）
 - **Root 权限**：Magisk / KernelSU / APatch（用于将规则与字库原子同步至 `/data/fonts/anyfont_custom/`）
 - **Hook 框架**：LSPosed（1.9.2+ / 2.x）或 Vector
 
@@ -126,14 +139,19 @@ KernelSU 与 APatch 默认不会对未授权应用弹出 Root 授权窗。请打
 
 ---
 
-## 🔒 隐私与权限说明
+## 🔐 隐私与安全声明
 
-- 本应用所有核心换字、字库解析、测试与造字功能均 **100% 本地离线运行**，不收集、不上传任何个人数据或设备标识。
-- 网络权限仅用于两项非核心用途：静默缓存开发者 GitHub 名片，以及在「设置」中检查 GitHub Releases 更新（自动红点检查可在设置中随时关闭）。
+- **本地离线运行**：所有核心换字、字库解析、测试预览、造字运算与本地备份均 **100% 在设备本地执行**，不收集、不上传任何个人数据或设备标识。
+- **最小化网络权限**：网络权限仅用于访问公开 GitHub API（静默缓存开发者名片及检查 GitHub Releases 更新），自动检查更新可在「设置」中随时关闭。
+- **可审计存储路径**：同步配置与导入字库均明文存放于 `/data/fonts/anyfont_custom/`，不修改 `/system` 分区文件，禁用或卸载模块后即刻恢复原状。
 
 ---
 
-## 📄 相关文档
+## 👤 开发者与反馈
 
-- 了解更多项目设计理念、架构细节与致谢，请查阅 [ABOUT.md](ABOUT.md)。
-- 最新安装包与历史版本更新日志请前往 [GitHub Releases](https://github.com/Chara723/FontBridge/releases)。
+- **维护者**：[HOSHIZUKI (@Chara723)](https://github.com/Chara723)
+- **详细介绍与架构**：请查阅 [ABOUT.md](ABOUT.md)
+- **下载与更新日志**：前往 [GitHub Releases](https://github.com/Chara723/FontBridge/releases)
+- **问题反馈与建议**：欢迎在 [GitHub Issues](https://github.com/Chara723/FontBridge/issues) 提交复现步骤、目标应用包名以及「拦截日志诊断」中复制的日志片段。
+
+> 如果 FontBridge 让你的手机字体体验更顺眼了一点，欢迎点一颗 ⭐ Star 支持！
