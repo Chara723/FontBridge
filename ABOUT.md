@@ -53,19 +53,3 @@ io.github.fontbridge
 ```
 
 ---
-
-## 🔐 隐私与安全声明
-
-- **离线优先**：所有字体 Hook、字库解析、测试预览、造字运算与本地备份均完全在设备本地执行，不依赖任何云端服务。
-- **最小化网络使用**：`INTERNET` 权限仅用于访问公开的 GitHub API（获取项目最新 Release 与开发者公开资料），且不会发送任何设备信息或使用统计；启动自动检查更新可在设置页随时关闭。
-- **可审计存储路径**：所有同步配置与导入字库均明文存放于 `/data/fonts/anyfont_custom/`，不修改 `/system` 分区文件，卸载或禁用模块后系统与目标应用即刻恢复原状。
-
----
-
-## 👤 开发者与反馈
-
-- **维护者**：[HOSHIZUKI (@Chara723)](https://github.com/Chara723)
-- **项目主页**：[Chara723/FontBridge](https://github.com/Chara723/FontBridge)
-- **问题反馈与建议**：欢迎在 [GitHub Issues](https://github.com/Chara723/FontBridge/issues) 提交复现步骤、目标应用包名以及「拦截日志诊断」中复制的日志片段，以便快速定位修复。
-
-> 如果 FontBridge 帮你的手机字体体验变得更顺眼了一点，欢迎点一颗 ⭐ Star 支持！
