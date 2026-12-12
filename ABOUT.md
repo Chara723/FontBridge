@@ -32,14 +32,16 @@ io.github.fontbridge
 ├── cpp/
 │   └── fontbridge_native.cpp   # 可选 16 KB 页对齐轻量 Native 重定向引擎（精准渲染引擎白名单）
 ├── hook/
-│   ├── FontHookEntry.kt        # Xposed 入口：Typeface/Paint/TextView 拦截、静态表加固、双槽混排、缩放与伪粗体过滤
-│   ├── NativeFontBridge.kt     # Native 重定向引擎安全加载与懒加载刷新桥接
-│   └── WebFontInjector.kt      # WebView / XWeb / TBS / UCWeb 同源字体拦截与 CSS 动态注入
+│   ├── FontHookEntry.kt        # Xposed 入口：Typeface/Paint/TextView 拦截、静态多字重映射、原生斜轴、双槽混排与缩放
+│   ├── NativeFontBridge.kt     # Native 重定向引擎安全加载与生命周期/弹窗安全刷新桥接
+│   └── WebFontInjector.kt      # WebView / XWeb / Via 全模式网页注入（含本地主页与白名单域名放行）
 ├── core/
-│   ├── OpenTypeInspector.kt    # OpenType 二进制快检（cmap 图标识别、fvar/head/hhea/OS/2/maxp/name 解析）
+│   ├── OpenTypeInspector.kt    # OpenType 二进制快检（cmap 图标识别、fvar wght/slnt/ital 与完整 name ID 0–17 解析）
 │   ├── SfntFont.kt             # 纯 Kotlin SFNT 容器与表编解码器（glyf/loca/hmtx/cmap/fvar/STAT/name）
 │   ├── GvarCodec.kt            # OpenType gvar 编解码器（TrueType IUP 插值、复合字形评估、RLE 增量压缩）
-│   ├── FontStudioEngine.kt     # 离线字体修改引擎（无损精修、VF 拆解/提炼、保 VF 合并、保 VF 单字魔改、分轴外扩）
+│   ├── OtfTtfConverter.kt      # 纯 Kotlin 离线静态 OTF (CFF1) ↔ TTF 双向互转（Type 2 虚拟机 + cu2qu + 无损升阶）
+│   ├── Cff2VariableConverter.kt # 纯 Kotlin 离线可变 OTF (CFF2) ↔ TTF VF 双向互转（blend/ItemVariationStore/HVAR + 同拓扑 cu2qu）
+│   ├── FontStudioEngine.kt     # 离线字体修改引擎（无损精修、字体信息、VF 拆解/提炼、保 VF 合并、保 VF 单字魔改、边级防糊外扩）
 │   ├── SystemFontDetector.kt   # 基于 TextRunShaper 的当前系统主字库实时探测
 │   └── LauncherIconManager.kt  # 4 套 activity-alias 图标热切换与桌面隐藏管理
 ├── data/
