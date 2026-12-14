@@ -4,9 +4,7 @@
   <p><strong>Android 分应用字体桥接模块 × 内置字体测试台 × 纯 Kotlin 离线字体修改</strong></p>
 
   <p>
-    <a href="https://github.com/Chara723/FontBridge/releases">
-      <img src="https://img.shields.io/github/v/release/Chara723/FontBridge?include_prereleases&style=flat-square&color=4442D6" alt="Release" />
-    </a>
+    <a href="https://github.com/Chara723/FontBridge/releases"><img src="https://img.shields.io/github/v/release/Chara723/FontBridge?include_prereleases&style=flat-square&color=4442D6" alt="Release" /></a>
     <img src="https://img.shields.io/badge/Android-API%2029%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 29+" />
     <img src="https://img.shields.io/badge/LSPosed%20%2F%20Vector-Compatible-6366F1?style=flat-square" alt="LSPosed" />
     <img src="https://img.shields.io/badge/APK-~3%20MB%20%7C%2016%20KB%20Aligned-0EA5E9?style=flat-square" alt="Size" />
@@ -57,9 +55,9 @@
 | :--- | :--- |
 | **正向 · 跟随系统** | 无需导入字库，自动劫持 X (Chirp)、Gemini / Google 全家桶 (Google Sans)、Discord (gg sans)、Instagram、Spotify 等内置字库，严格按页面请求的 `1–1000` 字重映射至当前系统字体，并实时探测显示当前系统真实字体名。 |
 | **反向 · 自定义、多字重静态映射与双槽混排** | 无需刷入全局字体模块即可单独给任意 App 指定 `.ttf` / `.otf`；主字库为静态字体时支持按需折叠添加**原厂多字重映射（100–900 散包家族自动就近路由）**；基于 `Typeface.CustomFallbackBuilder` 支持**主槽（中文）+ 副槽（纯英数）双槽混排**与**原生 `slnt`/`ital` 可变斜轴透传**。 |
-| **强力接管自绘/网页引擎（按需开启）** | 单应用独立开关（附 `?` 说明与游戏免责提示）：内置 16 KB 页对齐轻量 Native 重定向（基于 `TextRunShaper` 实时探测系统字 + 安全生命周期/弹窗补扫）与 **WebView / XWeb / Via 全模式网页注入**（自定义字体与跟随系统均支持，覆盖线上网页及 Via 收藏栏 / 本地 `.html`）；白名单关键字同时联动放行指定网页域名。 |
+| **强力接管自绘/网页引擎（按需开启）** | 单应用独立开关（附 `?` 说明与游戏免责提示）：内置 16 KB 页对齐轻量 Native 重定向（含 **Flutter 引擎初始化前早期接管**、TTC 合集索引归零适配与 `TextRunShaper` 实时探测系统字）与 **WebView / XWeb / Via 双轨网页注入**（小程序与支付宝走极简防白屏轨道，完整轨道覆盖线上网页、公众号及 Via 收藏栏 / 本地 `.html`）；白名单关键字同时联动放行指定网页域名。 |
 | **可变字体字重与水土不服专治** | 单应用支持 `100–900` 字重偏移微调、**字号缩放（85%–115%）**（带防重复叠加保护）与 **禁止伪粗体（Fake Bold）**；静态字体自动识别并跳过。 |
-| **精准放行与深度加固** | 深度加固宿主静态字库表与 `Paint` 构造链路（彻底统一自绘列表与底栏）；内置 `cmap` 字符表快检自动保护 Emoji 与 PUA 图标字体；支持单应用 **放行字体关键字白名单** 及 **等宽字体（Monospace）** 独立三态控制。 |
+| **精准放行与深度加固** | 同步刷新底层 `libhwui` 默认字体指针与 OEM 系统字体族映射（保留原生 `null` 字体契约，兼容 Discord 等 React Native 控件并统一微信主列表等自绘界面）；内置彩色字表（`CBDT/COLR/sbix/SVG`）与 `cmap` 快检自动保护彩色 Emoji 与 PUA 图标字体；支持单应用 **放行字体关键字白名单** 及 **等宽字体（Monospace）** 独立三态控制。 |
 
 ### 2. 原创内置字体测试台（Font Lab）
 从首页「当前系统字体」卡片或字体库即可直达，无需额外安装第三方测试软件：
@@ -74,7 +72,7 @@
 - **完整 OpenType 信息面板**：展示家族名、轮廓格式、UPM / 字形数、`cmap` 字符数、表数量及等宽分格的 `hhea` / `OS/2 Typo` 垂直度量；支持反向查看引用应用并一键批量迁移字体。
 - **作用域实时联动 & 全页面下拉刷新**：自动兼容读取 LSPosed / Vector 作用域配置，首页与筛选栏直观展示作用域数量及徽章；从 LSPosed / 文件管理器切回前台时自动静默刷新，概览 / 应用 / 字体库 / 日志全页面支持下拉刷新。
 - **防挤压列表与效率工具**：已配置应用的字体胶囊独立分行展示并支持超长字体名自动跑马灯滚动、不再挤压应用名；支持一键接管推荐应用、批量多选配置、已配置置顶、长按快捷菜单（强停并启动 / 启动 / 强停 / `speed-profile` 优化 / 应用信息）。
-- **三项自检、双路拦截日志与高定制外观**：首页亮出「模块激活 / Root 权限 / 规则同步」三盏灯；内置零后台耗电的拦截日志诊断页（LSPosed 日志文件 + `logcat` 双路抓取，适配 ColorOS）；提供 Material / Miuix 双风格、莫奈动态取色、AMOLED 纯黑、悬浮底栏、磨砂、Android 13+ AGSL 液态玻璃、4 套自适应图标切换、隐藏桌面图标与 `v3` 格式 `.zip`/`.json` 备份还原。
+- **三项自检、拦截与崩溃双视图日志与高定制外观**：首页亮出「模块激活 / Root 权限 / 规则同步」三盏灯；内置零后台耗电的日志诊断页（支持 **拦截日志 / 系统崩溃堆栈** 切换，适配 ColorOS）；提供 Material / Miuix 双风格、9 套 Material 3 调色板与 2021/2025 色彩规范、自定义 HSV 拾色盘、AMOLED 纯黑、底栏动态数字角标、独立模糊 / 悬浮底栏 / 官方 Kyant0 Backdrop 液态玻璃开关、4 套自适应图标切换、隐藏桌面图标与 `v3` 格式 `.zip`/`.json` 备份还原。
 
 ---
 
