@@ -56,18 +56,39 @@ jobs:
             ZIP_FILE=$(find . -maxdepth 1 -type f -name 'FontBridge*.zip' ! -iname '*beta*' | sort -V -r | head -n 1)
           fi
           if [ -n "$ZIP_FILE" ]; then
-            echo "Channel [$BUILD_TARGET] -> Extracting $ZIP_FILE..."
+            echo "Channel [$BUILD_TARGET] -> Extracting$ZIP_FILE..."
             unzip -o "$ZIP_FILE" -d .
           else
             echo "Channel [$BUILD_TARGET] -> No source zip found, building existing repo files."
           fi
+
+      - name: Resolve version info
+        env:
+          INPUT_VER_NAME: ${{ inputs.version_name }}
+          INPUT_VER_CODE: ${{ inputs.version_code }}
+        run: |
+          VER_NAME=$(printf '\%s' "$INPUT_VER_NAME" | tr -d '\r\n' | xargs)
+          VER_CODE=$(printf '\%s' "$INPUT_VER_CODE" | tr -d '\r\n' | xargs)
+          if [ -z "$VER_NAME" ]; then
+            VER_NAME=$(grep -oE '\?:\s*"[^"]+"' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)"/\1/')
+          fi
+          if [ -z "$VER_CODE" ]; then
+            VER_CODE=$(grep -oE '\?:\s*[0-9]+' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          fi
+          VER_NAME="${VER_NAME:-2.4.0}"
+          VER_CODE="${VER_CODE:-140}"
+          TAG="v${VER_NAME#v}"
+          echo "Resolved version: $VER_NAME ($VER_CODE) -> tag$TAG"
+          echo "RESOLVED_VER_NAME=$VER_NAME" >> "$GITHUB_ENV"
+          echo "RESOLVED_VER_CODE=$VER_CODE" >> "$GITHUB_ENV"
+          echo "RESOLVED_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Decode Release Keystore (if configured)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "$KEYSTORE_BASE64" \vert{} base64 -d > "$RUNNER_TEMP/release.jks"
             echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "Release keystore configured."
           else
@@ -105,23 +126,25 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          INPUT_VER_NAME: ${{ inputs.version_name }}
-          INPUT_VER_CODE: ${{ inputs.version_code }}
         run: |
-          VER_NAME="$INPUT_VER_NAME"
-          VER_CODE="$INPUT_VER_CODE"
-          if [ -z "$VER_NAME" ]; then
-            VER_NAME=$(grep -oE '\?:\s*"[^"]+"' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)"/\1/')
+          set +e
+          gradle assembleRelease -PversionName="$RESOLVED_VER_NAME" -PversionCode="$RESOLVED_VER_CODE" --no-daemon --stacktrace 2>&1 \vert{} tee "$RUNNER_TEMP/gradle_build.log"
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            set +o pipefail
+            ERR_SNIPPET=$(grep -nE '^(e: \vert{}FAILURE:\vert{}Caused by:\vert{}> Task .* FAILED\vert{}\* What went wrong:\vert{}ERROR:)\vert{}: error:' -A 2 "$RUNNER_TEMP/gradle_build.log" | head -n 80)
+            if [ -z "$ERR_SNIPPET" ]; then
+              ERR_SNIPPET=$(tail -n 60 "$RUNNER_TEMP/gradle_build.log")
+            fi
+            {
+              echo "### 编译失败关键报错（自动提取）"
+              echo '```text'
+              echo "$ERR_SNIPPET"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$BUILD_STATUS"
           fi
-          if [ -z "$VER_CODE" ]; then
-            VER_CODE=$(grep -oE '\?:\s*[0-9]+' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
-          fi
-          VER_NAME="${VER_NAME:-2.4.0}"
-          VER_CODE="${VER_CODE:-140}"
-          TAG="v${VER_NAME#v}"
-          echo "Resolved version: $VER_NAME ($VER_CODE) -> tag $TAG"
-          echo "RESOLVED_TAG=$TAG" >> "$GITHUB_ENV"
-          gradle assembleRelease -PversionName="$VER_NAME" -PversionCode="$VER_CODE" --no-daemon --stacktrace
 
       - name: Prepare APK
         run: |
@@ -152,3 +175,91 @@ jobs:
             --title "FontBridge $RESOLVED_TAG" \
             --notes "$RELEASE_NOTES" \
             $PRE_FLAG
+
+      - name: Remember last inputs in build.yml
+        if: always() && github.event_name == 'workflow_dispatch' && env.RESOLVED_VER_NAME != ''
+        continue-on-error: true
+        env:
+          WORKFLOW_PAT: ${{ secrets.WORKFLOW_PAT }}
+          BUILD_TARGET: ${{ inputs.build_target || '正式版' }}
+          PUBLISH_REL: ${{ inputs.publish_release }}
+          PRE_REL: ${{ inputs.prerelease }}
+          REPO_NAME: ${{ github.repository }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -z "$WORKFLOW_PAT" ]; then
+            echo "未配置 WORKFLOW_PAT Secret，跳过自动记忆上次输入。"
+            exit 0
+          fi
+          rm -rf "$RUNNER_TEMP/wf-repo"
+          git clone --depth 1 --branch "$BRANCH_NAME" "https://x-access-token:${WORKFLOW_PAT}@github.com/${REPO_NAME}.git" "$RUNNER_TEMP/wf-repo"
+          cd "$RUNNER_TEMP/wf-repo"
+          python3 - <<'PY'
+          import os, re
+
+          wf_path = ".github/workflows/build.yml"
+          with open(wf_path, "r", encoding="utf-8") as f:
+              lines = f.read().splitlines()
+
+          def yq(s):
+              return "'" + s.replace("'", "''") + "'"
+
+          updates = {
+              "build_target": yq(os.environ["BUILD_TARGET"]),
+              "version_name": yq(os.environ["RESOLVED_VER_NAME"]),
+              "version_code": yq(os.environ["RESOLVED_VER_CODE"]),
+              "publish_release": "true" if os.environ["PUBLISH_REL"].lower() == "true" else "false",
+              "prerelease": "true" if os.environ["PRE_REL"].lower() == "true" else "false",
+          }
+
+          in_inputs = False
+          current_key = None
+          key_has_default = {}
+          out = []
+
+          def flush_missing_default():
+              if current_key in updates and not key_has_default.get(current_key, False):
+                  out.append(f"        default: {updates[current_key]}")
+                  key_has_default[current_key] = True
+
+          for line in lines:
+              if re.match(r'^    inputs:\s*$', line):
+                  in_inputs = True
+                  out.append(line)
+                  continue
+              if in_inputs:
+                  if line and not line.startswith("      "):
+                      flush_missing_default()
+                      in_inputs = False
+                      current_key = None
+                      out.append(line)
+                      continue
+                  m_key = re.match(r'^      ([a-zA-Z0-9_]+):\s*$', line)
+                  if m_key:
+                      flush_missing_default()
+                      current_key = m_key.group(1)
+                      key_has_default[current_key] = False
+                      out.append(line)
+                      continue
+                  if current_key in updates and re.match(r'^        default:', line):
+                      out.append(f"        default: {updates[current_key]}")
+                      key_has_default[current_key] = True
+                      continue
+              out.append(line)
+          if in_inputs:
+              flush_missing_default()
+
+          new_text = "\n".join(out) + "\n"
+          with open(wf_path, "w", encoding="utf-8") as f:
+              f.write(new_text)
+          PY
+          if git diff --quiet .github/workflows/build.yml; then
+            echo "输入参数未变化，无需更新 build.yml。"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/workflows/build.yml
+            git commit -m "chore: remember last build inputs ($RESOLVED_VER_NAME / $RESOLVED_VER_CODE)"
+            git push origin "$BRANCH_NAME"
+            echo "已自动记住本次参数，下次打开 Run workflow 将默认填充。"
+          fi
