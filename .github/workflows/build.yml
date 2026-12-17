@@ -5,14 +5,22 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
     inputs:
+      build_target:
+        description: '构建渠道'
+        type: choice
+        required: true
+        default: '正式版'
+        options:
+          - '正式版'
+          - '测试版 (Beta)'
       version_name:
-        description: '版本号（如 2.2.13）'
-        required: true
-        default: '2.2.13'
+        description: '版本号'
+        type: string
+        required: false
       version_code:
-        description: '数字版本码（每次发新版 +1）'
-        required: true
-        default: '59'
+        description: '数字版本码'
+        type: string
+        required: false
       publish_release:
         description: '同步发布到 GitHub Releases（免登录直下）'
         type: boolean
@@ -20,11 +28,11 @@ on:
       prerelease:
         description: '标记为 Pre-release（开发版）'
         type: boolean
-        default: true
+        default: false
       release_notes:
         description: '更新日志'
+        type: string
         required: false
-        default: '升级至 AGP 9 + Gradle 9 + Compose 1.10 构建栈，正式接入官方 Kyant0 Backdrop 液态玻璃引擎。'
 
 permissions:
   contents: write
@@ -36,12 +44,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract source zip if present
+      - name: Extract source zip by channel
+        env:
+          BUILD_TARGET: ${{ inputs.build_target || '正式版' }}
         run: |
-          ZIP_FILE=$(ls FontBridge*.zip 2>/dev/null | head -n 1)
+          if [ "$BUILD_TARGET" = "测试版 (Beta)" ]; then
+            ZIP_FILE=$(find . -maxdepth 1 -type f -name 'FontBridge*.zip' -iname '*beta*' | sort -V -r | head -n 1)
+            if [ -z "$ZIP_FILE" ]; then
+              echo "::error::未找到测试版源码包（文件名需包含 beta，例如 FontBridge-v2.4.0-beta1-source.zip）"
+              exit 1
+            fi
+          else
+            ZIP_FILE=$(find . -maxdepth 1 -type f -name 'FontBridge*.zip' ! -iname '*beta*' | sort -V -r | head -n 1)
+          fi
           if [ -n "$ZIP_FILE" ]; then
-            echo "Extracting $ZIP_FILE..."
+            echo "Channel [$BUILD_TARGET] -> Extracting $ZIP_FILE..."
             unzip -o "$ZIP_FILE" -d .
+          else
+            echo "Channel [$BUILD_TARGET] -> No source zip found, building existing repo files."
           fi
 
       - name: Decode Release Keystore (if configured)
@@ -87,10 +107,21 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          INPUT_VER_NAME: ${{ inputs.version_name }}
+          INPUT_VER_CODE: ${{ inputs.version_code }}
         run: |
-          VER_NAME="${{ inputs.version_name || '2.2.13' }}"
-          VER_CODE="${{ inputs.version_code || '59' }}"
+          VER_NAME="$INPUT_VER_NAME"
+          VER_CODE="$INPUT_VER_CODE"
+          if [ -z "$VER_NAME" ]; then
+            VER_NAME=$(grep -oE '\?:\s*"[^"]+"' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)"/\1/')
+          fi
+          if [ -z "$VER_CODE" ]; then
+            VER_CODE=$(grep -oE '\?:\s*[0-9]+' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          fi
+          VER_NAME="${VER_NAME:-2.4.0}"
+          VER_CODE="${VER_CODE:-140}"
           TAG="v${VER_NAME#v}"
+          echo "Resolved version: $VER_NAME ($VER_CODE) -> tag $TAG"
           echo "RESOLVED_TAG=$TAG" >> "$GITHUB_ENV"
           gradle assembleRelease -PversionName="$VER_NAME" -PversionCode="$VER_CODE" --no-daemon --stacktrace
 
@@ -110,13 +141,16 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_TARGET: ${{ inputs.build_target || '正式版' }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           PRE_FLAG=""
-          if [ "${{ inputs.prerelease }}" = "true" ]; then
+          if [ "$INPUT_PRERELEASE" = "true" ] || [ "$BUILD_TARGET" = "测试版 (Beta)" ]; then
             PRE_FLAG="--prerelease"
           fi
           gh release delete "$RESOLVED_TAG" --cleanup-tag --yes 2>/dev/null || true
           gh release create "$RESOLVED_TAG" "out/FontBridge-${RESOLVED_TAG}.apk" \
             --title "FontBridge $RESOLVED_TAG" \
-            --notes "${{ inputs.release_notes }}" \
+            --notes "$RELEASE_NOTES" \
             $PRE_FLAG
