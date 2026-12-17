@@ -1,0 +1,315 @@
+name: Build FontBridge APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_target:
+        description: '构建渠道'
+        type: choice
+        required: true
+        default: '测试版 (Beta)'
+        options:
+          - '正式版'
+          - '测试版 (Beta)'
+      version_name:
+        description: '版本号'
+        type: string
+        required: false
+        default: '2.4.0'
+      version_code:
+        description: '数字版本码'
+        type: string
+        required: false
+        default: '140'
+      publish_release:
+        description: '同步发布到 GitHub Releases（免登录直下）'
+        type: boolean
+        default: false
+      prerelease:
+        description: '标记为 Pre-release（开发版）'
+        type: boolean
+        default: true
+      release_notes:
+        description: '更新日志'
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract source zip by channel
+        env:
+          BUILD_TARGET: ${{ inputs.build_target || '正式版' }}
+        run: |
+          if [ "$BUILD_TARGET" = "测试版 (Beta)" ]; then
+            ZIP_FILE=$(find . -maxdepth 1 -type f -name 'FontBridge*.zip' -iname '*beta*' | sort -V -r | head -n 1)
+            if [ -z "$ZIP_FILE" ]; then
+              echo "::error::未找到测试版源码包（文件名需包含 beta，例如 FontBridge-beta-source.zip）"
+              exit 1
+            fi
+          else
+            ZIP_FILE=$(find . -maxdepth 1 -type f -name 'FontBridge*.zip' ! -iname '*beta*' | sort -V -r | head -n 1)
+          fi
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Channel [$BUILD_TARGET] -> Extracting $ZIP_FILE..."
+            unzip -o "$ZIP_FILE" -d .
+          else
+            echo "Channel [$BUILD_TARGET] -> No source zip found, building existing repo files."
+          fi
+
+      - name: Resolve version info
+        env:
+          INPUT_VER_NAME: ${{ inputs.version_name }}
+          INPUT_VER_CODE: ${{ inputs.version_code }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          ver_name = os.environ.get("INPUT_VER_NAME", "").strip()
+          ver_code = os.environ.get("INPUT_VER_CODE", "").strip()
+          gradle_txt = ""
+          if os.path.exists("app/build.gradle.kts"):
+              with open("app/build.gradle.kts", "r", encoding="utf-8") as f:
+                  gradle_txt = f.read()
+          if not ver_name:
+              m = re.search(r'\?:\s*"([^"]+)"', gradle_txt)
+              ver_name = m.group(1) if m else "2.4.0"
+          if not ver_code:
+              m = re.search(r'\?:\s*([0-9]+)', gradle_txt)
+              ver_code = m.group(1) if m else "140"
+          tag = "v" + ver_name.lstrip("vV")
+          print(f"Resolved version: {ver_name} ({ver_code}) -> tag {tag}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
+              env_f.write(f"RESOLVED_VER_NAME={ver_name}\n")
+              env_f.write(f"RESOLVED_VER_CODE={ver_code}\n")
+              env_f.write(f"RESOLVED_TAG={tag}\n")
+          PY
+
+      - name: Decode Release Keystore (if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, os
+
+          b64 = os.environ.get("KEYSTORE_BASE64", "").strip()
+          if b64:
+              ks_path = os.path.join(os.environ["RUNNER_TEMP"], "release.jks")
+              with open(ks_path, "wb") as f:
+                  f.write(base64.b64decode(b64))
+              with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
+                  env_f.write(f"SIGNING_KEYSTORE_PATH={ks_path}\n")
+              print("Release keystore configured.")
+          else:
+              print("No KEYSTORE_BASE64 secret found, falling back to debug signing.")
+          PY
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Ensure Android SDK 36 & CMake 3.22.1 (with retry)
+        run: |
+          SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_MANAGER" ]; then
+            SDK_MANAGER=$(find "$ANDROID_HOME" -name sdkmanager 2>/dev/null | head -n 1)
+          fi
+          if [ -x "$SDK_MANAGER" ]; then
+            for i in 1 2 3; do
+              yes | "$SDK_MANAGER" --install "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" && break
+              echo "sdkmanager attempt $i failed, cleaning partial downloads and retrying..."
+              rm -rf "$ANDROID_HOME/.downloadIntermediates" "$ANDROID_HOME/cmake/3.22.1"
+              sleep 5
+            done
+          fi
+
+      - name: Setup Gradle 9.2.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Build Release APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          LOG_FILE="$RUNNER_TEMP/gradle_build.log"
+          set +e
+          gradle assembleRelease \
+            -PversionName="$RESOLVED_VER_NAME" \
+            -PversionCode="$RESOLVED_VER_CODE" \
+            --no-daemon --stacktrace > "$LOG_FILE" 2>&1
+          BUILD_STATUS=$?
+          set -e
+          cat "$LOG_FILE"
+          BUILD_STATUS="$BUILD_STATUS" python3 - <<'PY'
+          import os, sys
+
+          status = int(os.environ.get("BUILD_STATUS", "0"))
+          if status == 0:
+              sys.exit(0)
+          log_path = os.path.join(os.environ["RUNNER_TEMP"], "gradle_build.log")
+          with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+              lines = f.read().splitlines()
+
+          patterns = (
+              "e: ",
+              "FAILURE:",
+              "Caused by:",
+              "* What went wrong:",
+              "ERROR:",
+              ": error:",
+          )
+          picked = []
+          seen = set()
+          for idx, line in enumerate(lines):
+              is_task_fail = line.startswith("> Task ") and "FAILED" in line
+              if is_task_fail or any(p in line for p in patterns):
+                  for j in range(idx, min(len(lines), idx + 3)):
+                      if j not in seen:
+                          seen.add(j)
+                          picked.append(f"{j + 1}: {lines[j]}")
+              if len(picked) >= 80:
+                  break
+          if not picked:
+              picked = lines[-60:]
+
+          fence = chr(96) * 3
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as sf:
+              sf.write("### 编译失败关键报错（自动提取）\n")
+              sf.write(f"{fence}text\n")
+              sf.write("\n".join(picked[:80]) + "\n")
+              sf.write(f"{fence}\n")
+          sys.exit(status)
+          PY
+
+      - name: Prepare APK
+        run: |
+          mkdir -p out
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK_PATH" "out/FontBridge-${RESOLVED_TAG}.apk"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FontBridge-${{ env.RESOLVED_TAG }}-APK
+          path: out/FontBridge-${{ env.RESOLVED_TAG }}.apk
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_TARGET: ${{ inputs.build_target || '正式版' }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          PRE_FLAG=""
+          if [ "$INPUT_PRERELEASE" = "true" ]; then
+            PRE_FLAG="--prerelease"
+          fi
+          if [ "$BUILD_TARGET" = "测试版 (Beta)" ]; then
+            PRE_FLAG="--prerelease"
+          fi
+          gh release delete "$RESOLVED_TAG" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$RESOLVED_TAG" "out/FontBridge-${RESOLVED_TAG}.apk" \
+            --title "FontBridge $RESOLVED_TAG" \
+            --notes "$RELEASE_NOTES" \
+            $PRE_FLAG
+
+      - name: Remember last inputs in build.yml
+        if: always() && github.event_name == 'workflow_dispatch' && env.RESOLVED_VER_NAME != ''
+        continue-on-error: true
+        env:
+          WORKFLOW_PAT: ${{ secrets.WORKFLOW_PAT }}
+          BUILD_TARGET: ${{ inputs.build_target || '正式版' }}
+          PUBLISH_REL: ${{ inputs.publish_release }}
+          PRE_REL: ${{ inputs.prerelease }}
+          REPO_NAME: ${{ github.repository }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -z "$WORKFLOW_PAT" ]; then
+            echo "未配置 WORKFLOW_PAT Secret，跳过自动记忆上次输入。"
+            exit 0
+          fi
+          rm -rf "$RUNNER_TEMP/wf-repo"
+          git clone --depth 1 --branch "$BRANCH_NAME" "https://x-access-token:${WORKFLOW_PAT}@github.com/${REPO_NAME}.git" "$RUNNER_TEMP/wf-repo"
+          cd "$RUNNER_TEMP/wf-repo"
+          python3 - <<'PY'
+          import os, re
+
+          wf_path = ".github/workflows/build.yml"
+          with open(wf_path, "r", encoding="utf-8") as f:
+              lines = f.read().splitlines()
+
+          def yq(s):
+              return "'" + s.replace("'", "''") + "'"
+
+          updates = {
+              "build_target": yq(os.environ["BUILD_TARGET"]),
+              "version_name": yq(os.environ["RESOLVED_VER_NAME"]),
+              "version_code": yq(os.environ["RESOLVED_VER_CODE"]),
+              "publish_release": "true" if os.environ["PUBLISH_REL"].lower() == "true" else "false",
+              "prerelease": "true" if os.environ["PRE_REL"].lower() == "true" else "false",
+          }
+
+          in_inputs = False
+          current_key = None
+          key_has_default = {}
+          out = []
+
+          def flush_missing_default():
+              if current_key in updates and not key_has_default.get(current_key, False):
+                  out.append(f"        default: {updates[current_key]}")
+                  key_has_default[current_key] = True
+
+          for line in lines:
+              if re.match(r'^    inputs:\s*$', line):
+                  in_inputs = True
+                  out.append(line)
+                  continue
+              if in_inputs:
+                  if line and not line.startswith("      "):
+                      flush_missing_default()
+                      in_inputs = False
+                      current_key = None
+                      out.append(line)
+                      continue
+                  m_key = re.match(r'^      ([a-zA-Z0-9_]+):\s*$', line)
+                  if m_key:
+                      flush_missing_default()
+                      current_key = m_key.group(1)
+                      key_has_default[current_key] = False
+                      out.append(line)
+                      continue
+                  if current_key in updates and re.match(r'^        default:', line):
+                      out.append(f"        default: {updates[current_key]}")
+                      key_has_default[current_key] = True
+                      continue
+              out.append(line)
+          if in_inputs:
+              flush_missing_default()
+
+          new_text = "\n".join(out) + "\n"
+          with open(wf_path, "w", encoding="utf-8") as f:
+              f.write(new_text)
+          PY
+          if git diff --quiet .github/workflows/build.yml; then
+            echo "输入参数未变化，无需更新 build.yml。"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/workflows/build.yml
+            git commit -m "chore: remember last build inputs ($RESOLVED_VER_NAME / $RESOLVED_VER_CODE)"
+            git push origin "$BRANCH_NAME"
+            echo "已自动记住本次参数，下次打开 Run workflow 将默认填充。"
+          fi
