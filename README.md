@@ -166,7 +166,7 @@ KernelSU 与 APatch 默认不会对未授权应用弹出 Root 授权窗。请打
 
 ## 👤 开发者与反馈
 
-- **维护者**：[HOSHIZUKI (@Hoshizuki723)](https://github.com/Chara723)
+- **维护者**：[HOSHIZUKI (@Hoshizuki723)](https://github.com/Hoshizuki723)
 - **详细介绍与架构**：请查阅 [ABOUT.md](ABOUT.md)
 - **下载与更新日志**：前往 [GitHub Releases](https://github.com/Hoshizuki723/FontBridge/releases)
 - **问题反馈与建议**：欢迎在 [GitHub Issues](https://github.com/Hoshizuki723/FontBridge/issues) 提交复现步骤、目标应用包名以及「拦截日志诊断」中复制的日志片段。
